@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>声韵 Voice Diary</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body data-theme="deep">
+  <div class="app">
+    <main class="shell">
+      <header class="topbar">
+        <div class="topcopy">
+          <div class="eyebrow">Voice Diary</div>
+          <h1 id="pageTitle">Today</h1>
+          <p id="pageSubtitle" class="sub">左右滑动切换今天和日历。</p>
+        </div>
+        <button id="settingsTrigger" class="icon-btn" type="button" aria-label="打开设置">⚙</button>
+      </header>
+
+      <section id="pagerShell" class="pager-shell">
+        <div id="pagerTrack" class="pager-track">
+          <section class="page today-page">
+            <div class="today-stage">
+              <div id="todayDate" class="today-date"></div>
+              <button id="startRecord" class="record-orb" type="button" aria-label="开始录音">
+                <span class="record-orb-core">🎙</span>
+              </button>
+              <p class="today-note">只留一个入口。点一下，开始记录今天。</p>
+            </div>
+          </section>
+
+          <section class="page calendar-page">
+            <div class="calendar-head">
+              <div>
+                <h2>日历</h2>
+                <p class="note">每天只保留最后一条语音的颜色。</p>
+              </div>
+            </div>
+            <div class="calendar-card">
+              <div class="month-nav">
+                <button id="prev" type="button" aria-label="上个月">‹</button>
+                <h3 id="monthLabel"></h3>
+                <button id="next" type="button" aria-label="下个月">›</button>
+              </div>
+              <div id="grid" class="grid"></div>
+            </div>
+          </section>
+        </div>
+      </section>
+
+      <div class="pager-dots" aria-label="页面指示">
+        <button class="dot-btn on" data-page="today" type="button" aria-label="切换到今天"></button>
+        <button class="dot-btn" data-page="calendar" type="button" aria-label="切换到日历"></button>
+      </div>
+    </main>
+
+    <section id="overlay" class="overlay" aria-hidden="true">
+      <div class="record-panel">
+        <div class="record-panel-core"></div>
+        <div class="record-label">Recording</div>
+        <div id="recTime" class="rec-time">00:00</div>
+        <button id="stop" class="primary-btn" type="button">停止录音</button>
+        <p class="overlay-note">浏览器会请求麦克风权限，语音默认保存在当前设备。</p>
+      </div>
+    </section>
+
+    <section id="colorModal" class="modal" aria-hidden="true">
+      <div class="sheet">
+        <div class="handle"></div>
+        <h2 class="sheet-title">选一个颜色</h2>
+        <p class="sheet-sub">这条语音的颜色，也会成为今天在日历上的最终颜色。</p>
+        <div id="swatchGrid" class="swatch-grid"></div>
+      </div>
+    </section>
+
+    <section id="dayDrawer" class="drawer" aria-hidden="true">
+      <div class="sheet">
+        <div class="handle"></div>
+        <h2 id="drawerTitle" class="sheet-title">某一天</h2>
+        <p id="drawerSub" class="sheet-sub">这里会显示当天的语音记录。</p>
+        <div id="dayList" class="day-list"></div>
+      </div>
+    </section>
+
+    <section id="settingsModal" class="drawer" aria-hidden="true">
+      <div class="sheet settings-sheet">
+        <div class="handle"></div>
+        <h2 class="sheet-title">设置</h2>
+        <p class="sheet-sub">设置里管理主题和心情名称，设置外只展示颜色。</p>
+
+        <section class="setting-card">
+          <h3 class="setting-title">背景主题</h3>
+          <p class="setting-note">在深色和浅色之间切换。</p>
+          <div class="theme-switch">
+            <button class="theme-btn on" data-theme="deep" type="button">深色</button>
+            <button class="theme-btn" data-theme="light" type="button">浅色</button>
+          </div>
+        </section>
+
+        <section class="setting-card">
+          <h3 class="setting-title">心情颜色库</h3>
+          <p class="setting-note">录音结束后从这里选颜色。名称只在这个设置页里出现。</p>
+          <div id="moodList" class="mood-list"></div>
+        </section>
+
+        <section class="setting-card setting-form">
+          <div>
+            <h3 class="setting-title">添加自定义心情</h3>
+            <p class="setting-note">先挑和谐色板，也可以自己改颜色。</p>
+          </div>
+
+          <div class="field">
+            <label>推荐色板</label>
+            <div id="palette" class="palette"></div>
+          </div>
+
+          <div class="field">
+            <label for="moodName">心情名称</label>
+            <input id="moodName" class="text-input" type="text" maxlength="16" placeholder="例如：释然、轻盈、松弛">
+          </div>
+
+          <div class="field">
+            <label for="moodColor">颜色</label>
+            <div class="color-wrap">
+              <input id="moodColor" class="color-input" type="color" value="#d7a6ff">
+              <div class="preview-box">
+                <span id="previewColor" class="preview-color" style="background:#d7a6ff"></span>
+              </div>
+            </div>
+          </div>
+
+          <button id="addMood" class="primary-btn" type="button">添加这个心情</button>
+        </section>
+      </div>
+    </section>
+  </div>
+
+  <script src="./app.js"></script>
+</body>
+</html>

@@ -1,0 +1,826 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>CandleRush - 真实 K 线训练</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <script src="https://unpkg.com/lightweight-charts@4.1.0/dist/lightweight-charts.standalone.production.js"></script>
+    <style>
+        :root{--bg:#09111f;--bg2:#0f1b2d;--panel:rgba(15,24,40,.9);--soft:#0b1422;--line:rgba(255,255,255,.08);--text:#edf4ff;--muted:#9fb0c9;--accent:#f59e0b;--accent2:#f97316;--btn:#1c2b42;--btnh:#27405f;--ok:#10b981;--warn:#a76413;--bad:#ef4444}
+        *{margin:0;padding:0;box-sizing:border-box;font-family:"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+        body{min-height:100vh;padding:20px;color:var(--text);background:radial-gradient(circle at top left,rgba(245,158,11,.18),transparent 30%),radial-gradient(circle at top right,rgba(59,130,246,.16),transparent 28%),linear-gradient(135deg,var(--bg),var(--bg2))}
+        .container{max-width:1600px;margin:0 auto}
+        .header,.toolbar,.data-toolbar,.symbol-tools,.action-buttons,.trade-actions,.modal-actions,.config-stack,.report-grid{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+        .header{justify-content:space-between;margin-bottom:24px;padding-bottom:18px;border-bottom:1px solid var(--line)}
+        .logo h1{font-size:2.1rem;background:linear-gradient(135deg,var(--accent),var(--accent2));-webkit-background-clip:text;background-clip:text;color:transparent}
+        .logo p,.stat-label,.progress,.status-note,.field-label,.modal-copy{color:var(--muted)}
+        .logo p{margin-top:4px;font-size:.82rem}
+        .stats-bar{display:flex;gap:16px;flex-wrap:wrap;padding:10px 18px;border-radius:999px;background:rgba(11,17,30,.7);border:1px solid var(--line);backdrop-filter:blur(10px)}
+        .stat-item{min-width:96px;text-align:center}.stat-label{font-size:.72rem}.stat-value{margin-top:3px;font-size:1.16rem;font-weight:700}.positive{color:var(--ok)}.negative{color:var(--bad)}
+        .main-grid{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:20px}
+        .chart-panel,.trade-panel,.modal-card{border-radius:24px;border:1px solid var(--line);background:var(--panel);backdrop-filter:blur(10px)}
+        .chart-panel,.trade-panel{padding:16px 20px}.data-toolbar,.toolbar{justify-content:space-between}.data-toolbar{margin-bottom:14px}.toolbar{margin-bottom:16px}
+        .input-chip,.live-price,.trade-input,.metrics-panel,.period-selector,.modal-field{background:var(--soft);border:1px solid var(--line)}
+        .input-chip{display:inline-flex;align-items:center;gap:8px;padding:10px 14px;border-radius:16px;color:var(--muted)}
+        .input-chip input,.trade-input input,.modal-field input{outline:none;border:none;background:transparent;color:var(--text)}
+        .input-chip input{width:128px;font-size:.95rem}
+        .period-selector{padding:5px 8px;border-radius:999px}
+        button,.quick-btn,.period-btn{border:none;color:var(--text);cursor:pointer;transition:.2s ease;white-space:nowrap}
+        button,.quick-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:9px 16px;border-radius:999px;font-weight:600;background:var(--btn)}
+        .quick-btn{font-size:.78rem;padding:8px 12px}button:hover,.quick-btn:hover{background:var(--btnh)}button.primary{background:#2f5f88}button.success{background:#18794e}button.warning{background:var(--warn)}button.danger{background:#8c2525}button:disabled{opacity:.55;cursor:not-allowed}
+        .period-btn{padding:7px 16px;border-radius:999px;background:transparent;color:var(--muted);font-size:.82rem}.period-btn.active{background:#314766;color:#fff}
+        select{background:var(--btn);color:var(--text);border:none;border-radius:999px;padding:8px 12px}
+        .chart-stage{position:relative}.chart-hover-badge{position:absolute;top:12px;left:50%;transform:translateX(-50%);display:none;align-items:center;justify-content:center;padding:6px 14px;border-radius:999px;background:rgba(8,17,31,.92);border:1px solid var(--line);font-size:.78rem;font-weight:700;z-index:5;pointer-events:none}
+        #chart-container{width:100%;height:480px;border-radius:14px;background:var(--bg);overflow:hidden}.progress{margin-top:16px;font-size:.8rem;text-align:center}
+        .live-price{margin-bottom:20px;padding:16px;text-align:center;border-radius:20px}.current-price{margin-top:4px;font-size:2.25rem;font-weight:800}
+        .trade-input{justify-content:space-between;margin-bottom:12px;padding:12px 16px;border-radius:16px}.trade-input input{width:130px;padding:8px 12px;border-radius:12px;border:1px solid #314766;background:#121d31;text-align:right;font-size:1rem}
+        .trade-actions{display:flex;flex-direction:column;gap:12px;margin:16px 0}.trade-row{display:flex;gap:12px}.trade-row button{flex:1;min-width:0}.metrics-panel{margin-top:18px;padding:12px;border-radius:16px}.metrics-row{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px solid rgba(255,255,255,.05);font-size:.8rem}.metrics-row:last-child{border-bottom:none}
+        .modal{position:fixed;inset:0;display:none;align-items:center;justify-content:center;padding:20px;background:rgba(4,7,14,.72);z-index:30}.modal.open{display:flex}
+        .modal-card{width:min(92vw,560px);padding:24px}.modal-head{margin-bottom:18px}.modal-title{font-size:1.35rem;font-weight:700}.modal-copy{margin-top:6px;font-size:.9rem;line-height:1.5}
+        .config-stack{flex-direction:column;align-items:stretch}.modal-field{display:flex;flex-direction:column;gap:8px;padding:14px 16px;border-radius:18px}.modal-field input{font-size:1rem}.field-label{font-size:.8rem}
+        .report-grid{flex-direction:column;align-items:stretch;gap:10px;margin:18px 0 4px}.report-row{display:flex;justify-content:space-between;gap:12px;padding:12px 14px;border-radius:16px;background:var(--soft);border:1px solid var(--line)}.modal-actions{justify-content:flex-end;margin-top:18px}
+        @media (max-width:980px){.main-grid{grid-template-columns:1fr}}@media (max-width:640px){body{padding:14px}.stats-bar{border-radius:20px}.trade-row{flex-direction:column}#chart-container{height:380px}.modal-card{padding:20px}}
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="header">
+        <div class="logo">
+            <h1>CandleRush</h1>
+            <p>真实历史 K 线回放训练，加载前统一配置资金、时间和周期</p>
+        </div>
+        <div class="stats-bar">
+            <div class="stat-item"><div class="stat-label">余额</div><div class="stat-value" id="balanceVal">¥100000.00</div></div>
+            <div class="stat-item"><div class="stat-label">持仓</div><div class="stat-value" id="positionVal">0 股</div></div>
+            <div class="stat-item"><div class="stat-label">总资产</div><div class="stat-value" id="assetVal">¥100000.00</div></div>
+            <div class="stat-item"><div class="stat-label">浮动盈亏</div><div class="stat-value" id="pnlVal">¥0.00</div></div>
+        </div>
+    </div>
+    <div class="main-grid">
+        <div class="chart-panel">
+            <div class="data-toolbar">
+                <div class="symbol-tools">
+                    <label class="input-chip"><i class="fas fa-magnifying-glass-chart"></i><input id="symbolInput" value="sh600519" placeholder="如 sh600519"></label>
+                    <button id="loadDataBtn" class="primary"><i class="fas fa-cloud-arrow-down"></i> 加载真实行情</button>
+                    <button id="randomModeBtn" class="warning"><i class="fas fa-dice"></i> 随机训练</button>
+                    <button class="quick-btn" data-symbol="sh600519">贵州茅台</button>
+                    <button class="quick-btn" data-symbol="sz000001">平安银行</button>
+                    <button class="quick-btn" data-symbol="sz300750">宁德时代</button>
+                    <button class="quick-btn" data-symbol="sh000001">上证指数</button>
+                </div>
+                <div class="status-note" id="statusText"><strong>提示:</strong> 输入股票代码后点击“加载真实行情”开始配置</div>
+            </div>
+            <div class="toolbar">
+                <div class="period-selector">
+                    <button class="period-btn active" data-period="day">日 K</button>
+                    <button class="period-btn" data-period="week">周 K</button>
+                    <button class="period-btn" data-period="month">月 K</button>
+                </div>
+                <div class="action-buttons">
+                    <button id="nextBtn" class="primary"><i class="fas fa-forward-step"></i> 下一步</button>
+                    <button id="autoBtn"><i class="fas fa-play"></i> 自动</button>
+                    <select id="speedSelect"><option value="1200">1x</option><option value="700">1.5x</option><option value="400">2x</option><option value="220">3x</option></select>
+                    <button id="resetGameBtn"><i class="fas fa-arrows-rotate"></i> 重置训练</button>
+                </div>
+            </div>
+            <div class="chart-stage">
+                <div id="chartHoverBadge" class="chart-hover-badge"></div>
+                <div id="chart-container"></div>
+            </div>
+            <div class="progress" id="progressText">尚未加载数据，先输入股票代码并点击“加载真实行情”。</div>
+        </div>
+        <div class="trade-panel">
+            <div class="live-price">
+                <div class="stat-label">当前价格</div>
+                <div class="current-price" id="livePrice">--</div>
+                <div id="klineDate" style="font-size:.76rem;margin-top:6px;color:var(--muted)">--</div>
+            </div>
+            <div class="trade-input"><span><i class="fas fa-layer-group"></i> 数量(股)</span><input type="number" id="qtyInput" value="100" step="100" min="1"></div>
+            <div class="trade-actions">
+                <div class="trade-row">
+                    <button id="halfBuyBtn" class="primary"><i class="fas fa-circle-half-stroke"></i> 半仓</button>
+                    <button id="fullBuyBtn" class="primary"><i class="fas fa-wallet"></i> 全仓</button>
+                    <button id="buyBtn" class="success"><i class="fas fa-cart-plus"></i> 买入</button>
+                </div>
+                <div class="trade-row">
+                    <button id="sellBtn" class="warning"><i class="fas fa-chart-line"></i> 卖出</button>
+                    <button id="clearBtn" class="danger"><i class="fas fa-trash"></i> 清仓</button>
+                </div>
+            </div>
+            <button id="endBtn" class="primary" style="width:100%;margin-top:12px"><i class="fas fa-flag-checkered"></i> 结束训练并看报告</button>
+            <div class="metrics-panel">
+                <div class="metrics-row"><span>标的</span><span id="symbolStat">--</span></div>
+                <div class="metrics-row"><span>配置</span><span id="configStat">--</span></div>
+                <div class="metrics-row"><span>胜率</span><span id="winRateStat">0%</span></div>
+                <div class="metrics-row"><span>交易频率</span><span id="freqStat">0 次/10K</span></div>
+                <div class="metrics-row"><span>持仓质量</span><span id="qualityStat">--</span></div>
+                <div class="metrics-row"><span>累计收益率</span><span id="returnStat">0%</span></div>
+                <div class="metrics-row"><span>最大回撤</span><span id="drawdownStat">0%</span></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="loadModal" class="modal">
+    <div class="modal-card">
+        <div class="modal-head">
+            <div class="modal-title">加载训练配置</div>
+            <div class="modal-copy" id="loadModalCopy">确认股票代码后，设置初始资金、日期范围和默认周期。</div>
+        </div>
+        <div class="config-stack">
+            <label class="modal-field"><span class="field-label">初始资金</span><input id="initialBalanceInput" type="number" min="1000" step="1000" value="100000"></label>
+            <label class="modal-field"><span class="field-label">开始日期</span><input id="startDateInput" type="date"></label>
+            <label class="modal-field"><span class="field-label">结束日期</span><input id="endDateInput" type="date"></label>
+            <div class="modal-field">
+                <span class="field-label">默认周期</span>
+                <div class="period-selector">
+                    <button class="period-btn modal-period-btn active" data-period="day">日 K</button>
+                    <button class="period-btn modal-period-btn" data-period="week">周 K</button>
+                    <button class="period-btn modal-period-btn" data-period="month">月 K</button>
+                </div>
+            </div>
+        </div>
+        <div class="modal-actions">
+            <button id="closeLoadModalBtn">取消</button>
+            <button id="confirmLoadBtn" class="primary">确认加载</button>
+        </div>
+    </div>
+</div>
+
+<div id="reportModal" class="modal">
+    <div class="modal-card">
+        <div class="modal-head">
+            <div class="modal-title">CandleRush 训练报告</div>
+            <div class="modal-copy">本次训练结果已整理为统一面板，你可以直接关闭查看图表，或重新开始一轮。</div>
+        </div>
+        <div id="reportGrid" class="report-grid"></div>
+        <div class="modal-actions">
+            <button id="closeReportBtn">关闭</button>
+            <button id="restartFromReportBtn" class="primary">重新开始</button>
+        </div>
+    </div>
+</div>
+
+<script>
+const DEFAULT_BALANCE = 100000;
+const EASTMONEY_API = "https://push2his.eastmoney.com/api/qt/stock/kline/get";
+const INITIAL_VISIBLE_BARS = 20;
+const RANDOM_SYMBOL_POOL = [
+    "sh600519", "sz000001", "sz300750", "sh600036", "sz002415", "sh601318",
+    "sz000858", "sh601899", "sz002594", "sh600276", "sh688981", "sz300059"
+];
+
+let rawDailyData = [];
+let currentData = [];
+let currentIndex = 0;
+let maxIndex = 0;
+let currentPeriod = "day";
+let currentSymbol = "sh600519";
+let currentName = "";
+let currentRange = { startDate: "", endDate: "" };
+let initialBalance = DEFAULT_BALANCE;
+let loadModalPeriod = "day";
+let loadMode = "manual";
+let blindMode = false;
+let rangeClampLock = false;
+let pendingStartIndex = null;
+let account = { balance: initialBalance, position: { quantity: 0, avgPrice: 0 } };
+let trades = [];
+let closedTrades = [];
+let chart = null;
+let candlestickSeries = null;
+let volumeSeries = null;
+let autoTimer = null;
+let isAuto = false;
+let peakAsset = initialBalance;
+let maxDrawdown = 0;
+
+const $ = (id) => document.getElementById(id);
+const fmt = (value) => `¥${Number(value).toFixed(2)}`;
+const modalPeriodButtons = () => document.querySelectorAll(".modal-period-btn");
+const toolbarPeriodButtons = () => document.querySelectorAll(".period-btn:not(.modal-period-btn)");
+const hoverBadgeEl = () => $("chartHoverBadge");
+
+function setStatus(message) { $("statusText").innerHTML = message; }
+function openModal(id) { $(id).classList.add("open"); }
+function closeModal(id) { $(id).classList.remove("open"); }
+function todayText() { return new Date().toISOString().slice(0, 10); }
+function defaultStartText() { const end = todayText(); return `${new Date().getFullYear() - 2}${end.slice(4)}`; }
+
+function formatChartTime(time) {
+    if (!time) return "";
+    if (typeof time === "string") return time;
+    if (typeof time === "number") return new Date(time * 1000).toISOString().slice(0, 10);
+    if (typeof time === "object" && "year" in time && "month" in time && "day" in time) {
+        return `${time.year}-${String(time.month).padStart(2, "0")}-${String(time.day).padStart(2, "0")}`;
+    }
+    return "";
+}
+
+function updatePeriodButtons(period) {
+    currentPeriod = period;
+    toolbarPeriodButtons().forEach((btn) => btn.classList.toggle("active", btn.dataset.period === period));
+    modalPeriodButtons().forEach((btn) => btn.classList.toggle("active", btn.dataset.period === period));
+}
+
+function applyBlindModeUI() {
+    if (!chart) return;
+    chart.applyOptions({
+        timeScale: {
+            visible: !blindMode,
+            timeVisible: !blindMode,
+            secondsVisible: false,
+            borderColor: "#2b3f5b",
+            rightOffset: 0,
+            fixLeftEdge: true,
+            fixRightEdge: true,
+            lockVisibleTimeRangeOnResize: true
+        }
+    });
+}
+
+function roundUp(value, step = 100) {
+    return Math.ceil(value / step) * step;
+}
+
+function randomInt(min, max) {
+    return Math.floor(Math.random() * (max - min + 1)) + min;
+}
+
+function pickRandomSymbol() {
+    return RANDOM_SYMBOL_POOL[Math.floor(Math.random() * RANDOM_SYMBOL_POOL.length)];
+}
+
+function pickRandomInitialBalance(priceAtStart) {
+    const multiple = randomInt(10, 40);
+    const minimum = priceAtStart * 100;
+    return roundUp(Math.max(minimum, priceAtStart * multiple), 100);
+}
+
+function getInitialBalanceFromModal() {
+    if (loadMode === "random") return null;
+    const value = parseFloat($("initialBalanceInput").value);
+    if (!Number.isFinite(value) || value <= 0) throw new Error("请输入有效的初始资金");
+    return value;
+}
+
+function getDateRangeFromModal() {
+    const startDate = $("startDateInput").value;
+    const endDate = $("endDateInput").value;
+    if (!startDate || !endDate) throw new Error("请选择开始和结束日期");
+    if (startDate > endDate) throw new Error("开始日期不能晚于结束日期");
+    return { startDate, endDate, beg: startDate.replaceAll("-", ""), end: endDate.replaceAll("-", "") };
+}
+
+function normalizeSymbol(input) {
+    const value = String(input || "").trim().toLowerCase();
+    if (!value) return { display: "sh600519", secid: "1.600519" };
+    if (/^(sh|ss)000001$/.test(value)) return { display: "sh000001", secid: "1.000001" };
+    if (/^sz399001$/.test(value)) return { display: "sz399001", secid: "0.399001" };
+    if (/^(sh|sz)\d{6}$/.test(value)) return { display: value, secid: `${value.startsWith("sh") ? "1" : "0"}.${value.slice(2)}` };
+    if (/^\d{6}$/.test(value)) return { display: /^(5|6|9)/.test(value) ? `sh${value}` : `sz${value}`, secid: `${/^(5|6|9)/.test(value) ? "1" : "0"}.${value}` };
+    throw new Error("请输入类似 sh600519、sz000001 或 600519 的代码");
+}
+
+function parseKlines(klines) {
+    return klines.map((row) => {
+        const [time, open, close, high, low, volume] = row.split(",");
+        return { time, open: +open, high: +high, low: +low, close: +close, volume: +volume };
+    }).filter((item) => item.time && [item.open, item.high, item.low, item.close, item.volume].every(Number.isFinite));
+}
+
+async function fetchRealKLineData(symbolInput, range) {
+    const { display, secid } = normalizeSymbol(symbolInput);
+    const params = new URLSearchParams({
+        secid,
+        fields1: "f1,f2,f3,f4,f5,f6",
+        fields2: "f51,f52,f53,f54,f55,f56,f57,f58",
+        klt: "101",
+        fqt: "1",
+        beg: range.beg,
+        end: range.end
+    });
+    const response = await fetch(`${EASTMONEY_API}?${params}`);
+    if (!response.ok) throw new Error(`行情接口请求失败: HTTP ${response.status}`);
+    const payload = await response.json();
+    if (!payload?.data?.klines?.length) throw new Error("没有拿到可用的历史 K 线数据");
+    return { symbol: display, name: payload.data.name || display, data: parseKlines(payload.data.klines) };
+}
+
+function aggregateGroup(group) {
+    return {
+        time: group[0].time,
+        open: group[0].open,
+        high: Math.max(...group.map((item) => item.high)),
+        low: Math.min(...group.map((item) => item.low)),
+        close: group[group.length - 1].close,
+        volume: group.reduce((sum, item) => sum + item.volume, 0)
+    };
+}
+
+function getWeekKey(time) {
+    const date = new Date(`${time}T00:00:00`);
+    const day = date.getDay() || 7;
+    date.setDate(date.getDate() + 4 - day);
+    const yearStart = new Date(date.getFullYear(), 0, 1);
+    const week = Math.ceil((((date - yearStart) / 86400000) + 1) / 7);
+    return `${date.getFullYear()}-W${String(week).padStart(2, "0")}`;
+}
+
+function aggregateBy(source, keyFn) {
+    const result = [];
+    let group = [];
+    let currentKey = "";
+    source.forEach((item) => {
+        const key = keyFn(item);
+        if (currentKey && key !== currentKey) {
+            result.push(aggregateGroup(group));
+            group = [item];
+        } else {
+            group.push(item);
+        }
+        currentKey = key;
+    });
+    if (group.length) result.push(aggregateGroup(group));
+    return result;
+}
+
+function dataForPeriod(source, period) {
+    return period === "day"
+        ? [...source]
+        : period === "week"
+            ? aggregateBy(source, (item) => getWeekKey(item.time))
+            : aggregateBy(source, (item) => item.time.slice(0, 7));
+}
+
+function refreshDataByPeriod() {
+    currentData = dataForPeriod(rawDailyData, currentPeriod);
+}
+
+function resetAccount() {
+    account = { balance: initialBalance, position: { quantity: 0, avgPrice: 0 } };
+    trades = [];
+    closedTrades = [];
+    peakAsset = initialBalance;
+    maxDrawdown = 0;
+}
+
+function getCurrentPrice() { return currentData[currentIndex]?.close || 0; }
+function getTotalAsset() { return account.balance + account.position.quantity * getCurrentPrice(); }
+
+function recordDrawdown() {
+    const asset = getTotalAsset();
+    if (asset > peakAsset) peakAsset = asset;
+    const drawdown = peakAsset > 0 ? (peakAsset - asset) / peakAsset : 0;
+    if (drawdown > maxDrawdown) maxDrawdown = drawdown;
+}
+
+function pickStartIndex(length) {
+    if (length <= 80) return Math.max(0, Math.floor(length * 0.25));
+    const min = 30;
+    const max = Math.max(min, length - 60);
+    return Math.min(max, Math.floor(Math.random() * (max - min + 1)) + min);
+}
+
+function clampVisibleRange(range) {
+    if (rangeClampLock || !range || !currentData.length || currentIndex < 0) return;
+    const minFrom = -0.5;
+    const maxTo = currentIndex + 0.5;
+    const width = range.to - range.from;
+    let from = range.from;
+    let to = range.to;
+
+    if (width >= maxTo - minFrom) {
+        from = minFrom;
+        to = maxTo;
+    } else {
+        if (from < minFrom) {
+            const shift = minFrom - from;
+            from += shift;
+            to += shift;
+        }
+        if (to > maxTo) {
+            const shift = to - maxTo;
+            from -= shift;
+            to -= shift;
+        }
+        if (from < minFrom) from = minFrom;
+        if (to > maxTo) to = maxTo;
+    }
+
+    if (Math.abs(from - range.from) > 0.001 || Math.abs(to - range.to) > 0.001) {
+        rangeClampLock = true;
+        chart.timeScale().setVisibleLogicalRange({ from, to });
+        rangeClampLock = false;
+    }
+}
+
+function showHoverBadge(text) {
+    hoverBadgeEl().textContent = text;
+    hoverBadgeEl().style.display = "inline-flex";
+}
+
+function hideHoverBadge() {
+    hoverBadgeEl().style.display = "none";
+}
+
+function getSnappedHoverValue(bar, pointY) {
+    const anchors = [
+        { label: "最高", price: bar.high, coord: candlestickSeries.priceToCoordinate(bar.high) },
+        { label: "开盘", price: bar.open, coord: candlestickSeries.priceToCoordinate(bar.open) },
+        { label: "收盘", price: bar.close, coord: candlestickSeries.priceToCoordinate(bar.close) },
+        { label: "最低", price: bar.low, coord: candlestickSeries.priceToCoordinate(bar.low) }
+    ].filter((item) => item.coord !== null && Number.isFinite(item.coord));
+
+    if (!anchors.length) return { label: "收盘", price: bar.close };
+
+    return anchors.reduce((best, current) =>
+        Math.abs(current.coord - pointY) < Math.abs(best.coord - pointY) ? current : best
+    );
+}
+
+function updateHoverDisplay(param) {
+    if (!param.point || !param.seriesData || !param.seriesData.has(candlestickSeries) || param.point.x < 0 || param.point.y < 0) {
+        hideHoverBadge();
+        updateCurrentPriceDisplay();
+        return;
+    }
+
+    const bar = param.seriesData.get(candlestickSeries);
+    if (!bar) {
+        hideHoverBadge();
+        updateCurrentPriceDisplay();
+        return;
+    }
+
+    const snapped = getSnappedHoverValue(bar, param.point.y);
+    showHoverBadge(`${snapped.label}: ${fmt(snapped.price)}`);
+    $("livePrice").textContent = fmt(snapped.price);
+
+    const hoverTime = formatChartTime(param.time);
+    const displayTime = blindMode ? "时间已隐藏" : (hoverTime || currentData[currentIndex]?.time || "--");
+    $("klineDate").textContent = `${displayTime} | O:${bar.open.toFixed(2)} H:${bar.high.toFixed(2)} L:${bar.low.toFixed(2)} C:${bar.close.toFixed(2)}`;
+}
+
+function createChart() {
+    const container = $("chart-container");
+    chart = LightweightCharts.createChart(container, {
+        width: container.clientWidth,
+        height: 480,
+        layout: { background: { color: "#09111f" }, textColor: "#cfe0ff" },
+        grid: { vertLines: { color: "rgba(255,255,255,.04)" }, horzLines: { color: "rgba(255,255,255,.04)" } },
+        timeScale: { timeVisible: true, secondsVisible: false, borderColor: "#2b3f5b", rightOffset: 0, fixLeftEdge: true, fixRightEdge: true, lockVisibleTimeRangeOnResize: true },
+        rightPriceScale: { borderColor: "#2b3f5b" },
+        crosshair: { mode: LightweightCharts.CrosshairMode.Normal }
+    });
+    candlestickSeries = chart.addCandlestickSeries({ upColor: "#10b981", downColor: "#ef4444", borderVisible: false, wickUpColor: "#10b981", wickDownColor: "#ef4444" });
+    volumeSeries = chart.addHistogramSeries({ priceFormat: { type: "volume" }, priceScaleId: "" });
+    volumeSeries.priceScale().applyOptions({ scaleMargins: { top: 0.8, bottom: 0 } });
+    chart.timeScale().subscribeVisibleLogicalRangeChange(clampVisibleRange);
+    chart.subscribeCrosshairMove(updateHoverDisplay);
+}
+
+function setInitialViewport() {
+    if (!chart || !currentData.length) return;
+    const to = currentIndex + 0.5;
+    const from = Math.max(-0.5, to - INITIAL_VISIBLE_BARS);
+    rangeClampLock = true;
+    chart.timeScale().setVisibleLogicalRange({ from, to });
+    rangeClampLock = false;
+    clampVisibleRange(chart.timeScale().getVisibleLogicalRange());
+}
+
+function renderChart(fit = false) {
+    if (!candlestickSeries) return;
+    const visible = currentData.slice(0, currentIndex + 1);
+    candlestickSeries.setData(visible.map((item) => ({ time: item.time, open: item.open, high: item.high, low: item.low, close: item.close })));
+    volumeSeries.setData(visible.map((item) => ({ time: item.time, value: item.volume, color: item.close >= item.open ? "#10b98170" : "#ef444470" })));
+    if (fit) chart.timeScale().fitContent();
+    clampVisibleRange(chart.timeScale().getVisibleLogicalRange());
+}
+
+function updateCurrentPriceDisplay() {
+    const item = currentData[currentIndex];
+    hideHoverBadge();
+    $("livePrice").textContent = item ? fmt(item.close) : "--";
+    if (!item) {
+        $("klineDate").textContent = "--";
+        return;
+    }
+    $("klineDate").textContent = blindMode
+        ? `时间已隐藏 | O:${item.open.toFixed(2)} H:${item.high.toFixed(2)} L:${item.low.toFixed(2)} C:${item.close.toFixed(2)}`
+        : `${item.time} | O:${item.open.toFixed(2)} H:${item.high.toFixed(2)} L:${item.low.toFixed(2)} C:${item.close.toFixed(2)}`;
+}
+
+function updateAccountUI() {
+    const asset = getTotalAsset();
+    const pnl = asset - initialBalance;
+    $("balanceVal").textContent = fmt(account.balance);
+    $("positionVal").textContent = `${account.position.quantity} 股`;
+    $("assetVal").textContent = fmt(asset);
+    $("pnlVal").textContent = `${pnl >= 0 ? "+" : ""}${fmt(pnl)}`;
+    $("pnlVal").className = `stat-value ${pnl >= 0 ? "positive" : "negative"}`;
+    $("drawdownStat").textContent = `${(maxDrawdown * 100).toFixed(2)}%`;
+    $("returnStat").textContent = `${(((asset - initialBalance) / initialBalance) * 100).toFixed(2)}%`;
+}
+
+function updateMetrics() {
+    const winTrades = closedTrades.filter((trade) => trade.pnl > 0);
+    const winRate = closedTrades.length ? (winTrades.length / closedTrades.length) * 100 : 0;
+    const tradeCount = trades.filter((trade) => trade.type === "buy" || trade.type === "sell").length;
+    const tradeFreq = currentIndex >= 0 ? (tradeCount / ((currentIndex + 1) / 10 || 1)) : 0;
+    const losses = closedTrades.filter((trade) => trade.pnl <= 0);
+    const avgWin = winTrades.length ? winTrades.reduce((sum, trade) => sum + trade.pnl, 0) / winTrades.length : 0;
+    const avgLoss = losses.length ? Math.abs(losses.reduce((sum, trade) => sum + trade.pnl, 0) / losses.length) : 1;
+    const score = closedTrades.length ? Math.min(100, Math.floor((avgLoss > 0 ? avgWin / avgLoss : 1) * 30 + winRate * 0.5 + 20)) : 50;
+    $("winRateStat").textContent = `${winRate.toFixed(1)}% (${winTrades.length}/${closedTrades.length})`;
+    $("freqStat").textContent = `${tradeFreq.toFixed(1)} 次/10K`;
+    $("qualityStat").textContent = `${score} 分 (${score >= 70 ? "优秀" : score >= 50 ? "良好" : "待提高"})`;
+    $("symbolStat").textContent = blindMode ? "随机模式 | 标的信息已隐藏" : currentName ? `${currentName} (${currentSymbol})` : currentSymbol;
+    $("configStat").textContent = currentRange.startDate
+        ? blindMode
+            ? `${currentPeriod === "day" ? "日" : currentPeriod === "week" ? "周" : "月"} K | 时间已隐藏`
+            : `${currentRange.startDate} ~ ${currentRange.endDate} | ${currentPeriod === "day" ? "日" : currentPeriod === "week" ? "周" : "月"} K`
+        : "--";
+}
+
+function updateProgressText() {
+    if (!currentData.length || currentIndex < 0) {
+        $("progressText").textContent = "尚未加载数据，先输入股票代码并点击“加载真实行情”。";
+        return;
+    }
+    const periodName = currentPeriod === "day" ? "日线" : currentPeriod === "week" ? "周线" : "月线";
+    $("progressText").textContent = blindMode
+        ? `${periodName} 进度: ${currentIndex + 1} / ${maxIndex + 1} | 时间已隐藏`
+        : `${periodName} 进度: ${currentIndex + 1} / ${maxIndex + 1} | 当前: ${currentData[currentIndex].time}`;
+}
+
+function enableControls(enabled) {
+    ["nextBtn", "autoBtn", "halfBuyBtn", "fullBuyBtn", "buyBtn", "sellBtn", "clearBtn", "endBtn", "resetGameBtn", "loadDataBtn", "randomModeBtn"].forEach((id) => { $(id).disabled = !enabled; });
+    $("speedSelect").disabled = !enabled;
+    $("symbolInput").disabled = !enabled;
+}
+
+function shiftViewportToLatest(previousRange, previousRightEdge) {
+    if (!previousRange || !chart) return;
+    const wasNearRightEdge = previousRange.to >= previousRightEdge - 0.2;
+    if (!wasNearRightEdge) return;
+    const width = previousRange.to - previousRange.from;
+    const latestRightEdge = currentIndex + 0.5;
+    rangeClampLock = true;
+    chart.timeScale().setVisibleLogicalRange({ from: latestRightEdge - width, to: latestRightEdge });
+    rangeClampLock = false;
+    clampVisibleRange(chart.timeScale().getVisibleLogicalRange());
+}
+
+function getTradeStep() {
+    const step = parseInt($("qtyInput").step || "1", 10);
+    return Number.isFinite(step) && step > 0 ? step : 1;
+}
+
+function buyQuantity(quantity) {
+    if (!currentData.length) return alert("请先加载行情");
+    if (!Number.isFinite(quantity) || quantity <= 0) return alert("请输入有效数量");
+    const qty = Math.floor(quantity);
+    const cost = getCurrentPrice() * qty;
+    if (account.balance < cost) return alert("余额不足");
+    const newQty = account.position.quantity + qty;
+    account.position.avgPrice = ((account.position.avgPrice * account.position.quantity) + cost) / newQty;
+    account.position.quantity = newQty;
+    account.balance -= cost;
+    trades.push({ type: "buy", price: getCurrentPrice(), quantity: qty, timestamp: currentData[currentIndex].time });
+    updateAccountUI();
+    updateMetrics();
+}
+
+function buyByRatio(ratio) {
+    if (!currentData.length) return alert("请先加载行情");
+    const step = getTradeStep();
+    const affordableQty = Math.floor((account.balance * ratio) / getCurrentPrice() / step) * step;
+    if (affordableQty < step) return alert(`当前余额不足以买入 ${step} 股`);
+    $("qtyInput").value = String(affordableQty);
+    buyQuantity(affordableQty);
+}
+
+function buy() {
+    const qty = parseInt($("qtyInput").value, 10);
+    if (Number.isNaN(qty) || qty <= 0) return alert("请输入有效数量");
+    buyQuantity(qty);
+}
+
+function sell() {
+    const qty = parseInt($("qtyInput").value, 10);
+    if (!currentData.length) return alert("请先加载行情");
+    if (Number.isNaN(qty) || qty <= 0) return alert("请输入有效数量");
+    if (account.position.quantity < qty) return alert("持仓不足");
+    const pnl = (getCurrentPrice() - account.position.avgPrice) * qty;
+    account.balance += getCurrentPrice() * qty;
+    account.position.quantity -= qty;
+    if (!account.position.quantity) account.position.avgPrice = 0;
+    const record = { type: "sell", price: getCurrentPrice(), quantity: qty, pnl, timestamp: currentData[currentIndex].time };
+    trades.push(record);
+    closedTrades.push(record);
+    updateAccountUI();
+    updateMetrics();
+}
+
+function clearPosition() {
+    if (!currentData.length) return alert("请先加载行情");
+    if (account.position.quantity === 0) return alert("当前没有持仓");
+    const qty = account.position.quantity;
+    const pnl = (getCurrentPrice() - account.position.avgPrice) * qty;
+    account.balance += getCurrentPrice() * qty;
+    account.position = { quantity: 0, avgPrice: 0 };
+    const record = { type: "sell", price: getCurrentPrice(), quantity: qty, pnl, timestamp: currentData[currentIndex].time };
+    trades.push(record);
+    closedTrades.push(record);
+    updateAccountUI();
+    updateMetrics();
+}
+
+function stopAuto() {
+    if (autoTimer) clearInterval(autoTimer);
+    autoTimer = null;
+    isAuto = false;
+    $("autoBtn").innerHTML = '<i class="fas fa-play"></i> 自动';
+}
+
+function stepForward() {
+    if (!currentData.length) return alert("请先加载行情");
+    if (currentIndex + 1 > maxIndex) {
+        stopAuto();
+        return alert("已走完整段历史 K 线，可以点击“结束训练并看报告”");
+    }
+    const previousRange = chart ? chart.timeScale().getVisibleLogicalRange() : null;
+    const previousRightEdge = currentIndex + 0.5;
+    currentIndex += 1;
+    recordDrawdown();
+    renderChart(false);
+    shiftViewportToLatest(previousRange, previousRightEdge);
+    updateCurrentPriceDisplay();
+    updateAccountUI();
+    updateProgressText();
+    updateMetrics();
+    if (currentIndex >= maxIndex) stopAuto();
+}
+
+function startAuto() {
+    if (!currentData.length) return alert("请先加载行情");
+    if (isAuto) return;
+    isAuto = true;
+    $("autoBtn").innerHTML = '<i class="fas fa-pause"></i> 暂停';
+    autoTimer = setInterval(() => currentIndex < maxIndex ? stepForward() : stopAuto(), parseInt($("speedSelect").value, 10));
+}
+
+function showReport() {
+    if (!currentData.length) return alert("请先加载行情");
+    stopAuto();
+    const asset = getTotalAsset();
+    const winTrades = closedTrades.filter((trade) => trade.pnl > 0);
+    const winRate = closedTrades.length ? (winTrades.length / closedTrades.length) * 100 : 0;
+    const items = [
+        ["模式", blindMode ? "随机盲训" : "普通训练"],
+        ["标的", `${currentName || currentSymbol} (${currentSymbol})`],
+        ["日期范围", `${currentRange.startDate} ~ ${currentRange.endDate}`],
+        ["初始资金", fmt(initialBalance)],
+        ["训练周期", currentPeriod === "day" ? "日 K" : currentPeriod === "week" ? "周 K" : "月 K"],
+        ["总收益率", `${(((asset - initialBalance) / initialBalance) * 100).toFixed(2)}%`],
+        ["最大回撤", `${(maxDrawdown * 100).toFixed(2)}%`],
+        ["交易次数", `${trades.filter((trade) => trade.type === "buy" || trade.type === "sell").length}`],
+        ["胜率", `${winRate.toFixed(1)}% (${winTrades.length}/${closedTrades.length})`],
+        ["最终资产", fmt(asset)]
+    ];
+    $("reportGrid").innerHTML = items.map(([label, value]) => `<div class="report-row"><span class="field-label">${label}</span><strong>${value}</strong></div>`).join("");
+    openModal("reportModal");
+}
+
+function resetGame() {
+    if (!rawDailyData.length) return;
+    stopAuto();
+    resetAccount();
+    refreshDataByPeriod();
+    currentIndex = pendingStartIndex ?? pickStartIndex(currentData.length);
+    pendingStartIndex = null;
+    maxIndex = currentData.length - 1;
+    recordDrawdown();
+    renderChart(false);
+    applyBlindModeUI();
+    setInitialViewport();
+    $("qtyInput").value = "100";
+    updateCurrentPriceDisplay();
+    updateAccountUI();
+    updateProgressText();
+    updateMetrics();
+}
+
+async function applyLoadConfig(symbol) {
+    enableControls(false);
+    setStatus("<strong>加载中:</strong> 正在请求真实历史 K 线...");
+    try {
+        const range = getDateRangeFromModal();
+        let payload = null;
+        let symbolToLoad = symbol;
+
+        if (loadMode === "random") {
+            let attempts = 0;
+            while (attempts < RANDOM_SYMBOL_POOL.length * 2 && !payload) {
+                symbolToLoad = pickRandomSymbol();
+                try {
+                    const candidate = await fetchRealKLineData(symbolToLoad, range);
+                    if (candidate.data.length >= 20) payload = candidate;
+                } catch (error) {
+                }
+                attempts += 1;
+            }
+            if (!payload) throw new Error("随机模式下没有找到满足日期范围的数据，请调整时间后重试");
+        } else {
+            payload = await fetchRealKLineData(symbolToLoad, range);
+        }
+
+        currentSymbol = payload.symbol;
+        currentName = payload.name;
+        rawDailyData = payload.data;
+        if (rawDailyData.length < 20) throw new Error("该日期范围内数据太少，无法开始训练");
+
+        currentRange = { startDate: range.startDate, endDate: range.endDate };
+        blindMode = loadMode === "random";
+        updatePeriodButtons(loadModalPeriod);
+        const previewData = dataForPeriod(rawDailyData, loadModalPeriod);
+        pendingStartIndex = pickStartIndex(previewData.length);
+        const priceAtStart = previewData[pendingStartIndex]?.close || rawDailyData[0].close;
+        initialBalance = blindMode ? pickRandomInitialBalance(priceAtStart) : getInitialBalanceFromModal();
+        $("symbolInput").value = blindMode ? "" : currentSymbol;
+        $("initialBalanceInput").value = String(initialBalance);
+        resetGame();
+        setStatus(
+            blindMode
+                ? `<strong>随机训练:</strong> 已随机选股并隐藏股票与时间信息 | 初始资金 ${fmt(initialBalance)}`
+                : `<strong>已匹配:</strong> ${currentName} (${currentSymbol}) | ${currentRange.startDate} ~ ${currentRange.endDate} | 初始资金 ${fmt(initialBalance)}`
+        );
+        closeModal("loadModal");
+    } catch (error) {
+        console.error(error);
+        setStatus(`<strong>加载失败:</strong> ${error.message}`);
+        alert(`加载真实行情失败：${error.message}`);
+    } finally {
+        enableControls(true);
+    }
+}
+
+function openLoadModal(symbol = $("symbolInput").value) {
+    try {
+        if (loadMode === "random") {
+            $("loadModalCopy").textContent = "系统将随机选择一支股票，并在训练过程中隐藏股票名称和时间信息。初始资金也会自动随机生成。";
+            $("initialBalanceInput").value = "";
+            $("initialBalanceInput").disabled = true;
+        } else {
+            const normalized = normalizeSymbol(symbol);
+            $("symbolInput").value = normalized.display;
+            $("loadModalCopy").textContent = `将为 ${normalized.display} 设置训练参数。`;
+            $("initialBalanceInput").value = String(initialBalance);
+            $("initialBalanceInput").disabled = false;
+        }
+        if (!$("startDateInput").value) $("startDateInput").value = defaultStartText();
+        if (!$("endDateInput").value) $("endDateInput").value = todayText();
+        loadModalPeriod = currentPeriod;
+        updatePeriodButtons(currentPeriod);
+        openModal("loadModal");
+    } catch (error) {
+        alert(error.message);
+    }
+}
+
+createChart();
+applyBlindModeUI();
+updateAccountUI();
+updateMetrics();
+
+$("loadDataBtn").onclick = () => { loadMode = "manual"; openLoadModal(); };
+$("randomModeBtn").onclick = () => { loadMode = "random"; openLoadModal(); };
+$("closeLoadModalBtn").onclick = () => closeModal("loadModal");
+$("confirmLoadBtn").onclick = () => applyLoadConfig($("symbolInput").value);
+$("nextBtn").onclick = stepForward;
+$("autoBtn").onclick = () => isAuto ? stopAuto() : startAuto();
+$("halfBuyBtn").onclick = () => buyByRatio(0.5);
+$("fullBuyBtn").onclick = () => buyByRatio(1);
+$("buyBtn").onclick = buy;
+$("sellBtn").onclick = sell;
+$("clearBtn").onclick = clearPosition;
+$("endBtn").onclick = showReport;
+$("resetGameBtn").onclick = resetGame;
+$("closeReportBtn").onclick = () => closeModal("reportModal");
+$("restartFromReportBtn").onclick = () => { closeModal("reportModal"); resetGame(); };
+
+$("symbolInput").addEventListener("keydown", (event) => { if (event.key === "Enter") { loadMode = "manual"; openLoadModal(event.target.value); } });
+document.querySelectorAll(".quick-btn").forEach((btn) => btn.addEventListener("click", () => { loadMode = "manual"; $("symbolInput").value = btn.dataset.symbol; openLoadModal(btn.dataset.symbol); }));
+toolbarPeriodButtons().forEach((btn) => btn.addEventListener("click", () => { if (!rawDailyData.length) return; updatePeriodButtons(btn.dataset.period); resetGame(); }));
+modalPeriodButtons().forEach((btn) => btn.addEventListener("click", () => { loadModalPeriod = btn.dataset.period; modalPeriodButtons().forEach((node) => node.classList.toggle("active", node === btn)); }));
+window.addEventListener("resize", () => { if (chart) chart.applyOptions({ width: $("chart-container").clientWidth }); });
+document.querySelectorAll(".modal").forEach((modal) => modal.addEventListener("click", (event) => { if (event.target === modal) modal.classList.remove("open"); }));
+
+$("startDateInput").value = defaultStartText();
+$("endDateInput").value = todayText();
+</script>
+</body>
+</html>
